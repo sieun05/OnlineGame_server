@@ -39,8 +39,8 @@ void OnPacketRecv(const SOCKADDR_IN& fromAddr, const string& msg)
 
 	const float speed = 0.1f;
 
-	if (msg == "MOVEUP") p->pos.y += speed;
-	else if (msg == "MOVEDOWN") p->pos.y -= speed;
-	else if (msg == "MOVELEFT") p->pos.x -= speed;
-	else if (msg == "MOVERIGHT") p->pos.x += speed;
+	if (msg == "MOVE|UP") p->pos.y += speed;
+	else if (msg == "MOVE|DOWN") p->pos.y -= speed;
+	else if (msg == "MOVE|LEFT") p->pos.x -= speed;
+	else if (msg == "MOVE|RIGHT") p->pos.x += speed;
 }
