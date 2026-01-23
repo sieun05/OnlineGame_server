@@ -1,5 +1,6 @@
 #include "head.h"
 #include "WindowToNDC.h"
+#include "PlayerManager.h"
 
 SOCKADDR_IN client_addrs[MAX_CLIENT]{};
 int num_client = 0;
@@ -14,6 +15,29 @@ bool IsNewClient(const SOCKADDR_IN& addr)
             return false;
     }
     return true;
+}
+
+void BroadcastPlayerStates(SOCKET serverSocket)
+{
+    for (int i{}; i < num_client; i++) {
+        for (auto& p : players) {
+            string msg = "STATE|";
+            msg += inet_ntoa(p.addr.sin_addr);
+            msg += ":";
+            msg += to_string(ntohs(p.addr.sin_port));
+			msg += "|";
+            msg += to_string(p.pos.x) + "|" + to_string(p.pos.y);
+
+			sendto(
+				serverSocket,
+				msg.c_str(),
+				(int)msg.length(),
+				0,
+				(SOCKADDR*)&client_addrs[i],
+				sizeof(client_addrs[i])
+			);
+        }
+    }
 }
 
 int main() {
@@ -53,7 +77,7 @@ int main() {
 
     int fd_num{};
     int read_data{};
-    char temp_buf[MAX_BUF_SIZE + 20]{};
+    char temp_buf[MAX_BUF_SIZE]{};
 
     while (true) {
         FD_ZERO(&read_fds);
@@ -73,7 +97,7 @@ int main() {
             read_data = recvfrom(
                 serverSocket,
                 temp_buf,
-                MAX_BUF_SIZE + 20,
+                MAX_BUF_SIZE,
                 0,
                 (SOCKADDR*)&clientAddr,
                 &addrLen
@@ -95,17 +119,10 @@ int main() {
 
             cout << "수신: " << s_msg_str << endl;
 
-            // 모든 클라이언트에게 브로드캐스트
-            for (int j = 0; j < num_client; j++) {
-                sendto(
-                    serverSocket,
-                    s_msg_str.c_str(),
-                    (int)s_msg_str.length(),
-                    0,
-                    (SOCKADDR*)&client_addrs[j],
-                    sizeof(client_addrs[j])
-                );
-            }
+            //서버 권위 로직 처리
+			OnPacketRecv(clientAddr, s_msg_str);
+			//모든 클라이언트에게 플레이어 상태 브로드캐스트
+			BroadcastPlayerStates(serverSocket);
         }
     }
 
