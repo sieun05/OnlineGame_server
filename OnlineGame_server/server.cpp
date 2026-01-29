@@ -22,9 +22,7 @@ void BroadcastPlayerStates(SOCKET serverSocket)
     for (int i{}; i < num_client; i++) {
         for (auto& p : players) {
             string msg = "STATE|";
-            msg += inet_ntoa(p.addr.sin_addr);
-            msg += ":";
-            msg += to_string(ntohs(p.addr.sin_port));
+            msg += to_string(p.id);
 			msg += "|";
             msg += to_string(p.pos.x) + "|" + to_string(p.pos.y);
 
@@ -48,7 +46,7 @@ int main() {
         return 1;
     }
 
-    SOCKET serverSocket;
+    SOCKET serverSocket{};
     serverSocket = socket(AF_INET, SOCK_DGRAM, 0);
 
     if (serverSocket == INVALID_SOCKET) {
@@ -120,7 +118,7 @@ int main() {
             cout << "수신: " << s_msg_str << endl;
 
             //서버 권위 로직 처리
-			OnPacketRecv(clientAddr, s_msg_str);
+			OnPacketRecv(serverSocket, clientAddr, s_msg_str);
 			//모든 클라이언트에게 플레이어 상태 브로드캐스트
 			BroadcastPlayerStates(serverSocket);
         }
