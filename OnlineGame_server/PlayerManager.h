@@ -3,7 +3,25 @@
 #include "Player.h"
 #include <vector>
 
+uint32_t g_nextPlayerId = 1;
 vector<Player> players;
+
+void SendAssignIdPacket(SOCKET serverSocket, Player* p)
+{
+	string msg = "WELCOME|";
+	msg += to_string(p->id);
+	msg += "|";
+	msg += to_string(p->pos.x) + "|" + to_string(p->pos.y);
+
+	sendto(
+		serverSocket,
+		msg.c_str(),
+		(int)msg.length(),
+		0,
+		(SOCKADDR*)&p->addr,
+		sizeof(p->addr)
+	);
+}
 
 Player* FindPlayer(const SOCKADDR_IN& fromAddr)
 {
@@ -17,24 +35,36 @@ Player* FindPlayer(const SOCKADDR_IN& fromAddr)
 	return nullptr;
 }
 
-Player* AddPlayer(const SOCKADDR_IN& fromAddr)
+Player* AddPlayer(SOCKET serverSocket, const SOCKADDR_IN& fromAddr)
 {
-	Player newPlayer(fromAddr, Vec2{ 0.0f, 0.0f }, 0.5f, 0.5f, RGB{ 1.0f, 0.0f, 0.0f });
+	Player newPlayer(g_nextPlayerId++, fromAddr, Vec2{ 0.0f, 0.0f }, 0.5f, 0.5f, RGB{ 1.0f, 0.0f, 0.0f });
 	players.push_back(newPlayer);
 	
 	Player* p = &players.back();
 
-	cout << "New player connected: "
+	cout << "New player ID=: " << p->id << " from: "
 		<< inet_ntoa(fromAddr.sin_addr) << ":" << ntohs(fromAddr.sin_port) << endl;
+
+	SendAssignIdPacket(serverSocket, p);
 
 	return p;
 }
 
-void OnPacketRecv(const SOCKADDR_IN& fromAddr, const string& msg) 
+void OnPacketRecv(SOCKET serverSocket, const SOCKADDR_IN& fromAddr, const string& msg) 
 {
 	Player* p = FindPlayer(fromAddr);
 	if (!p) {
-		p = AddPlayer(fromAddr);
+		p = AddPlayer(serverSocket, fromAddr);
+	}
+
+	if (msg == "QUIT") {
+		cout << "Player ID " << p->id << " disconnected." << endl;
+		players.erase(
+			remove_if(players.begin(), players.end(),
+				[p](const Player& player) { return player.id == p->id; }),
+			players.end()
+		);
+		return;
 	}
 
 	const float speed = 0.1f;
